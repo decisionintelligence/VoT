@@ -9,6 +9,7 @@ import uuid
 MODEL_DIMENSIONS = {
     "BAAI/bge-m3": 1024,
 }
+CORRECTION_SUPPLEMENT_FIELD = "hic_correction_supplement_v1"
 MODEL_COLLECTION_STEMS = {
     "BAAI/bge-m3": "hic_bge_m3",
 }
@@ -69,6 +70,23 @@ def _validate_targets(values, label, *, length=None):
     return normalized
 
 
+def _retrieval_correction(payload):
+    correction = payload.get("correction")
+    supplement = payload.get(CORRECTION_SUPPLEMENT_FIELD)
+    if supplement is None:
+        return correction
+    if (not isinstance(correction, str) or not correction.strip()
+            or not isinstance(supplement, dict)
+            or supplement.get("version") != CORRECTION_SUPPLEMENT_FIELD
+            or not isinstance(supplement.get("supplement"), str)
+            or not supplement["supplement"].strip()):
+        raise ValueError("Invalid stored correction or reviewed addendum")
+    return json.dumps(
+        {"stored_correction": correction, CORRECTION_SUPPLEMENT_FIELD: supplement},
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False,
+    )
+
+
 class QdrantHicStore:
     """One model-specific Qdrant collection containing completed HIC cases."""
 
@@ -82,6 +100,7 @@ class QdrantHicStore:
         models=None,
         scope_metadata=None,
         point_id_namespace=None,
+        exact_search=False,
     ):
         if model_id not in MODEL_DIMENSIONS:
             raise ValueError(f"Unsupported embedding model: {model_id}")
@@ -116,6 +135,7 @@ class QdrantHicStore:
         ):
             raise ValueError("point_id_namespace must be non-empty text")
         self.scope_metadata = scope_metadata
+        self.exact_search = exact_search
         self.point_id_namespace = point_id_namespace
 
     def _scope_filter(self):
@@ -432,6 +452,8 @@ class QdrantHicStore:
         query_filter = self._query_filter(exclude_point_ids)
         if query_filter is not None:
             query_kwargs["query_filter"] = query_filter
+        if self.exact_search:
+            query_kwargs["search_params"] = self.models.SearchParams(exact=True)
         response = self.client.query_points(**query_kwargs)
         points = getattr(response, "points", [])
         results = []
@@ -441,7 +463,7 @@ class QdrantHicStore:
                 "point_id": str(point.id),
                 "case_id": payload.get("case_id"),
                 "summary": payload.get("summary"),
-                "correction": payload.get("correction"),
+                "correction": _retrieval_correction(payload),
                 "score": float(point.score),
             }
             if "metadata" in payload:

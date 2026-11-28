@@ -1,5 +1,32 @@
 # DeepSeek HIC: setup, Qdrant library, and new-case predictions
 
+## DeepSeek Test 3 latest-32 historical replay
+
+This replay uses the local Qdrant collection `DeepSeek Test 3` (686 reviewed notes).
+It uses exact cosine Top-1 over every point, including experiences originally
+recorded during development validation. Each case uses one shared summary.
+Arm A forecasts without a historical note. Arm B forecasts from the same
+inputs plus the Top-1 note, including its original text, active revision if
+present, and reviewed addendum. This retrospective experiment permits
+cross-configuration and overlapping historical matches.
+
+From the `HIC` directory, use the frozen historical holdout manifest and the
+content hash from the corresponding Test 3 Qdrant receipt:
+
+```powershell
+python scripts/run_deepseek_test3_latest32.py prepare --manifest $manifestPath --collection-sha256 $test3Sha256 --batch-id test3-latest32-v1
+python scripts/run_deepseek_test3_latest32.py check --batch-id test3-latest32-v1
+python scripts/run_deepseek_test3_latest32.py predict --batch-id test3-latest32-v1
+```
+
+The `check` command verifies the 32 frozen inputs, the current collection
+contents, the local embedding model and credential configuration. Inference
+writes one resumable run per case under `HIC/LLM/evaluations/DeepSeek HIC New Cases/`.
+The batch directory under `HIC/local_cases/` tracks progress and stores a
+`forecast_lock.json` with the hashes of all 32 completed pairs.
+The replay uses the local Test 3 collection and a separate manifest. The
+portable Test 1 snapshot described below is for the generic example.
+
 This guide explains how to clone the public `BILL_DeepSeek` branch, restore its Qdrant library, configure DeepSeek and local BGE-M3, and run one new case at a time. It describes the code shipped in this branch as of 2026-11-01.
 
 The active path for a user-supplied case is `scripts/run_deepseek_hic_case.py`. This branch is organized around that reusable one-case workflow.

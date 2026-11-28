@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 import hashlib
 import json
 import math
@@ -62,11 +62,13 @@ def _truth_field(value: object, *, path: str = "input") -> str | None:
     return None
 
 
-def _parse_iso_date(value: object, label: str) -> date:
+def _parse_iso_date(value: object, label: str) -> datetime:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{label} must be a non-empty ISO date")
     try:
-        return date.fromisoformat(value[:10])
+        parsed = datetime.fromisoformat(value)
+        return (parsed.astimezone(timezone.utc).replace(tzinfo=None)
+                if parsed.tzinfo is not None else parsed)
     except ValueError:
         raise ValueError(f"{label} must start with an ISO date YYYY-MM-DD") from None
 
@@ -155,8 +157,8 @@ def load_case_input(path: Path) -> dict:
     if (parsed_timestamps[0] < target_start or parsed_timestamps[-1] > target_end
             or any(left >= right for left, right in zip(parsed_timestamps, parsed_timestamps[1:]))):
         raise ValueError("target_timestamps must be increasing dates inside the target period")
-    if parsed_timestamps[0] != target_start or parsed_timestamps[-1] != target_end:
-        raise ValueError("target_timestamps must begin/end at target_start/target_end")
+    if parsed_timestamps[0] != target_start:
+        raise ValueError("target_timestamps must begin at target_start")
 
     normalized_case = dict(case)
     normalized_case["series"] = normalized_series
@@ -251,6 +253,7 @@ def predict(args) -> dict:
     from scripts.run_agent_test6 import _embedder
 
     loaded = load_case_input(args.input)
+    replay_library_sha256 = getattr(args, "replay_library_sha256", None)
     run_id = _safe_run_id(args.run_id or (
         datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     ))
@@ -268,6 +271,8 @@ def predict(args) -> dict:
             raise ValueError("resume input hash differs from the frozen run input")
         if manifest.get("collection") != args.collection or manifest.get("qdrant_url") != args.qdrant_url:
             raise ValueError("resume collection or Qdrant URL differs from the frozen run")
+        if manifest.get("replay_library_sha256") != replay_library_sha256:
+            raise ValueError("resume library digest differs from the frozen run")
         state = json.loads(state_path.read_text(encoding="utf-8"))
         if state.get("status") == "forecast_complete" and (run_dir / "result.json").is_file():
             return state
@@ -286,6 +291,7 @@ def predict(args) -> dict:
             "input_truth_fields_rejected": True,
             "collection": args.collection, "expected_points": args.expected_points,
             "qdrant_url": args.qdrant_url, "retrieval_mode": "direct_nearest_top1",
+            "replay_library_sha256": replay_library_sha256,
             "retrieval_collection_write": False,
             "provider": BACKEND, "provider_protocol": PROVIDER_PROTOCOL,
             "prompt_version": PROMPT_VERSION,
@@ -311,7 +317,7 @@ def predict(args) -> dict:
     hic_agent_validation.PROTOCOL = PROTOCOL_ID
     (run_dir / "provider_calls").mkdir(parents=True, exist_ok=True)
     store = QdrantHicStore(model_id="BAAI/bge-m3", collection_name=args.collection,
-                           url=args.qdrant_url)
+                           url=args.qdrant_url, exact_search=replay_library_sha256 is not None)
     try:
         collection_info = _validate_collection(store, expected_points=args.expected_points)
         embedder = _embedder()
