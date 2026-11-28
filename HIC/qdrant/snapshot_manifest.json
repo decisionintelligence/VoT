@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "source_collection": "DeepSeek Test 1",
+  "source_collection_status": "green",
+  "points_count": 718,
+  "vector": {
+    "size": 1024,
+    "distance": "Cosine"
+  },
+  "qdrant_version": "1.19.2",
+  "snapshot_name": "DeepSeek Test 1-8008848820407063-2026-11-01-05-44-34.snapshot",
+  "snapshot_creation_time": "2026-11-01T05:44:35",
+  "snapshot_size_bytes": 15562752,
+  "snapshot_sha256": "d0fd9a858bc75f76504da492b9d72e152c867e8c69a541736842ae3c42c32860",
+  "qdrant_reported_checksum": "d0fd9a858bc75f76504da492b9d72e152c867e8c69a541736842ae3c42c32860",
+  "checked_at_utc": "2026-11-01T05:44:39.424075+00:00",
+  "validation_derived_points": 15,
+  "interpretation": "Development library includes 15 post-score validation-derived experiences; not an independent blind-test memory bank.",
+  "restore_verified_points": 718,
+  "restore_verification": "restore_verification_20261101.json"
+}
