@@ -150,6 +150,8 @@ class DeepSeekStrictRequestCache:
         self.model = str(hic.MODEL)
         self.temperature = float(hic.mdl_cfg.get("temperature", 0.7))
         self.max_tokens = max(4096, int(hic.mdl_cfg.get("max_output_tokens", 2048)))
+        # Long horizons serialize one numbered field and value for every step.
+        self.forecast_max_tokens = max(self.max_tokens, 24 * self.horizon)
         self.timeout_seconds = float(os.environ.get("AGENT_TEST8_DEEPSEEK_TIMEOUT", "120"))
         if self.timeout_seconds <= 0:
             raise ValueError("AGENT_TEST8_DEEPSEEK_TIMEOUT must be positive")
@@ -161,6 +163,7 @@ class DeepSeekStrictRequestCache:
             "model": self.model,
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
+            "forecast_max_tokens": self.forecast_max_tokens,
             "thinking": "disabled",
             "summary_format": "json_object",
             "forecast_format": "strict_function_call_fixed_fields",
@@ -176,7 +179,7 @@ class DeepSeekStrictRequestCache:
             "endpoint": STRICT_API_URL if strict else JSON_API_URL,
             "model": self.model,
             "temperature": self.temperature,
-            "max_tokens": self.max_tokens,
+            "max_tokens": self.forecast_max_tokens if strict else self.max_tokens,
             "thinking": {"type": "disabled"},
             "forecast_format": "strict_function_call_fixed_fields" if strict else None,
             "summary_format": "json_object" if not strict else None,
@@ -211,7 +214,7 @@ class DeepSeekStrictRequestCache:
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": self.temperature,
-            "max_tokens": self.max_tokens,
+            "max_tokens": self.forecast_max_tokens if strict else self.max_tokens,
             "thinking": {"type": "disabled"},
         }
         if strict:

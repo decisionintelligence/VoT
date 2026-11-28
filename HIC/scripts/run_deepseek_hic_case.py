@@ -363,6 +363,7 @@ def predict(args) -> dict:
         result["qdrant_writes"] = 0
         result["provider_protocol"] = PROVIDER_PROTOCOL
         result["prompt_version"] = PROMPT_VERSION
+        result["forecast_generation_config"] = cache.generation_config()
         _write_json(run_dir / "state.json", result)
         _write_json(run_dir / "result.json", result, create_only=True)
         return result

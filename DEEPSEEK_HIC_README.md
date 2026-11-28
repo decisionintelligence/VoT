@@ -24,6 +24,8 @@ contents, the local embedding model and credential configuration. Inference
 writes one resumable run per case under `HIC/LLM/evaluations/DeepSeek HIC New Cases/`.
 The batch directory under `HIC/local_cases/` tracks progress and stores a
 `forecast_lock.json` with the hashes of all 32 completed pairs.
+The strict forecast token budget grows with the number of required output
+fields. Each A/B pair uses the same forecast budget.
 The replay uses the local Test 3 collection and a separate manifest. The
 portable Test 1 snapshot described below is for the generic example.
 

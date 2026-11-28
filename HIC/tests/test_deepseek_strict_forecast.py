@@ -1,7 +1,9 @@
 import math
+from pathlib import Path
 import unittest
 
 from LLM.deepseek_strict_tool_provider import (
+    DeepSeekStrictRequestCache,
     build_forecast_tool,
     decode_forecast_arguments,
     make_strict_forecast_prompt,
@@ -9,6 +11,17 @@ from LLM.deepseek_strict_tool_provider import (
 
 
 class StrictForecastSchemaTests(unittest.TestCase):
+    def test_long_forecast_budget_is_recorded_and_does_not_change_summary_budget(self):
+        cache = DeepSeekStrictRequestCache(
+            Path("."), run_id="example", dataset="Weather", horizon=336,
+            frequency="irregular", target="OT", unit="unknown",
+        )
+        config = cache.generation_config()
+        self.assertGreater(config["forecast_max_tokens"], config["max_tokens"])
+        for strict, setting in ((False, "max_tokens"), (True, "forecast_max_tokens")):
+            self.assertEqual(cache._request_body("example", strict=strict)["max_tokens"], config[setting])
+            self.assertEqual(cache._request_settings(strict=strict)["max_tokens"], config[setting])
+
     def test_schema_requires_one_numeric_field_per_forecast_step(self):
         tool = build_forecast_tool(192)
         function = tool["function"]
